@@ -185,7 +185,18 @@ internal object RaidBossResolver {
             val named = namedCurrent ?: if (name.isNotBlank() && current.isNotEmpty())
                 resolve(name, screenText, meta, current).selected?.takeIf { it in current }
             else null
-            return Result(named ?: current.singleOrNull(), current, current.isNotEmpty())
+            if (named != null) return Result(named, current, true)
+            // A boss name printed on screen is evidence even when the schedule misses a week:
+            // accept that exact identity from the simulator feed or raid history at the counted level,
+            // and never let the only scheduled boss stand in for a different species.
+            val readId = identity?.selected?.id?.takeIf { nameOnScreen(name, screenText) }
+            if (readId != null) {
+                val recorded = fallbackCatalog.filter {
+                    it.id == readId && !it.tier.contains("MAX", ignoreCase = true) && symbolCount(it.tier) == detectedLevel
+                }.distinct()
+                return Result(recorded.singleOrNull(), (recorded + current).distinct(), false)
+            }
+            return Result(current.singleOrNull(), current, current.isNotEmpty())
         }
         val levelCatalog = catalog.filter { choice ->
             !choice.tier.contains("MAX", ignoreCase = true) &&
@@ -260,6 +271,12 @@ internal object RaidBossResolver {
         }
         val selected = active.singleOrNull() ?: alternatives.singleOrNull { it.id == identified.id }
         return Result(selected, alternatives, active.singleOrNull() != null && selected?.id != identified.id)
+    }
+
+    // Fuzzy OCR matches and form qualifiers are not on-screen text; compare the species label only.
+    private fun nameOnScreen(name: String, screenText: String): Boolean {
+        val species = raidKey(name.substringBefore(" ("))
+        return species.length >= 4 && Regex("\\b${Regex.escape(species)}\\b").containsMatchIn(raidKey(screenText))
     }
 
     fun form(id: String): String = when {

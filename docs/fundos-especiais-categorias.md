@@ -1,6 +1,6 @@
 # Categorias de fundos especiais
 
-165 imagens organizadas por categoria. Os nomes dos arquivos existentes permanecem iguais, preservando as marcações de coleção (`background|arquivo`).
+272 imagens organizadas por categoria (165 até a 1.0.36; 107 incluídas em 14/12/2026, ver abaixo). Os nomes dos arquivos existentes permanecem iguais, preservando as marcações de coleção (`background|arquivo`).
 
 Abas: Todos, Localidades, Aniversário, Dia da Comunidade, GO Fest, GO Tour, Mega Evolução, Wild Area, Temporadas, Líderes de equipe e Eventos especiais. As categorias também estão disponíveis na tag Fundo especial em Definir nome e na tela de nome sugerido.
 
@@ -25,3 +25,17 @@ Quatro fases do Vulpix foram capturadas. A fase 0 mostra o fundo normal; as dema
 ## Validação
 
 Compilação debug aprovada; 14 testes passaram (7 de categorias/fundos e 7 de regressão de leitura). No telefone, as três prévias foram renderizadas pelo Android e a reutilização do cache foi confirmada. As imagens resultantes foram inspecionadas.
+
+## Atualização de 14/12/2026
+
+Comparação com [PokeMiners/pogo_assets](https://github.com/PokeMiners/pogo_assets/tree/master/Images/LocationCards) (263 cartões, último commit em 23/10/2026) e com a [lista de fundos do Dittobase](https://www.dittobase.com/pokemon-go/backgrounds) (lançamentos até 11/12/2026). Entraram 107 fundos, gravados em PNG sem perda, no máximo 512 px.
+
+- Nomes de arquivo: os do PokeMiners, que são as chaves da coleção. Para os que só existem no Dittobase foram criados nomes no mesmo padrão: `lc_2026_jp_blue`, `sb_Champions_2026`, `sb_Duolingo_2026`, `lc_pokelid_gunma`, `sb_GOWA2026_Global`, `sb_Moonlight_2026`, `lc_TimesSquare_2026`, `lc_pokemonPark`, `sb_GoFest2025_zacian` e `sb_GoFest2025_zamazenta`.
+- Imagem: 104 vêm do Dittobase, que mantém o enquadramento da ficha do Pokémon, igual às imagens já incluídas. Desde outubro o PokeMiners publica parte dos cartões reenquadrados para o perfil de treinador, e alguns `sb_` são só uma camada transparente (`sb_GoFest2026_mewtwo`). Só `lc_CR_2026_001`, `lc_pokelid_nagano` e `lc_2026_BR_001` (este do Dittobase com nome do PokeMiners) não têm equivalente com data no Dittobase; podem ainda não ter sido lançados.
+- Fora: `sb_black` (marcador vazio no PokeMiners) e `sb_MidAutumn` (no PokeMiners é só o degradê de uma camada).
+- Já estavam no app com outro nome, conferido visualmente: Dark Skies (`sb_GoFest2025_Eternatus`), Stamp Rally Expo 2025 e Suita (`lc_OsakaEvent2025_01..03`), GO Tour 2023 Las Vegas (`lc_GoTour2023`), GO Wild Area 2024/2025, Pokopia, City Safari 2025 e Stamp Rally Taipei/Paris/Jeju.
+- Categorias: `lc_` em Localidades; GO Fest 2025/2026 em GO Fest; GO Wild Area 2026 em Wild Area; Pokémon Horizons (`sb_s24_sep_2026`) em Temporadas; os demais `sb_` em Eventos especiais.
+
+As imagens novas também passam a ser referências do reconhecimento. Ainda não há capturas reais que validem cada uma.
+
+Ordem no seletor de fundo do nome sugerido: data do primeiro lançamento, do mais recente para o mais antigo, em `catalogs/background_release_dates.json` (Dittobase, consultado em 14/12/2026). Tem data para 261 dos 272 fundos; os 11 sem data (`lc_2026_BR_001`, `lc_2026_ppk_001`, `lc_CR_2026_001`, `lc_busanFireworksFestival_2025`, seis `lc_pokelid_*` e `sb_10thAnniversary_Mewtwo`) ficam no fim, por nome. Ao incluir fundos novos, inclua a data nesse arquivo.

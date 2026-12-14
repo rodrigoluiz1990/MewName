@@ -11,7 +11,7 @@ import java.io.File
 internal object UserBackup {
     private val stores = setOf("mewname_prefs", "personal_collection_v1", "daily_missions",
         "promo_code_redemptions", "trainer_profile", "home_layout", "bubble_actions",
-        "pvp_calculation", "raid_counter_preferences", "calendar_reminders")
+        "pvp_calculation", "raid_counter_preferences", "calendar_reminders", "background_acronyms")
     private val pictures = setOf("profile-avatar.png", "profile-qr.png")
     const val MAX_BYTES = 32 * 1024 * 1024
     private const val LEARNED_BACKGROUNDS = "learnedBackgrounds"

@@ -385,7 +385,9 @@ internal fun reviewDragOrder(order: List<String>, dragged: String, point: Offset
             else -> "\u2014"
         }, {}, readOnly = true, onClick = if (key == "LEVEL") ({}) else null)
     } else if (group.selectors.size == 1) ReviewSelectorButton(selector, group.label(language), false, {}, Modifier.fillMaxWidth())
-    else {
+    else if (key == "background" && LocalReviewLayout.current.backgroundPicker) {
+        SpecialBackgroundIconField(com.mewname.app.model.PokemonScreenData(), emptyList(), onOpenPicker = {})
+    } else {
         val selected = remember(group.key) { mutableStateMapOf<ReviewSelector, Boolean>() }
         val content: @Composable () -> Unit = {
             FieldLabelRow(group.label(language))
@@ -394,6 +396,10 @@ internal fun reviewDragOrder(order: List<String>, dragged: String, point: Offset
                 if (group.key in listOf("gender", "size", "background", "form")) selected.clear()
                 selected[option] = next
             } }, group.selectors, onReorder)
+            if (key == "background") {
+                val choices = rememberBackgroundChoices()
+                SpecialBackgroundCustomRow(com.mewname.app.model.PokemonScreenData(), choices, onSelect = {}, onOpenPicker = {})
+            }
         }
         if (key in listOf("form", "size", "background", "evolution")) GlassSection { content() }
         else Column(verticalArrangement = Arrangement.spacedBy(if (key == "gender") 0.dp else 2.dp)) { content() }

@@ -93,8 +93,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -985,6 +987,29 @@ internal fun HelpMenuScreen(
         AppSourcesScreen(onBack = { showSources = false })
         return
     }
+    val notesEnabled = logOptionsEnabled()
+    var noteEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingNotes by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(notesEnabled, noteEditorOpen) {
+        if (notesEnabled && !noteEditorOpen) pendingNotes = withContext(Dispatchers.IO) {
+            FeedbackNoteStore.pendingNotes(context).size
+        }
+    }
+    if (noteEditorOpen) androidx.compose.ui.window.Dialog(onDismissRequest = { noteEditorOpen = false }) {
+        FeedbackNotePanel(attachmentAvailable = false, onClose = { noteEditorOpen = false }) { kind, text, _ ->
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching { FeedbackNoteStore.save(context, kind, text, "app", null) }
+                }
+                android.widget.Toast.makeText(context,
+                    if (saved.isSuccess) lt(language, "Nota salva.", "Note saved.", "Nota guardada.")
+                    else lt(language, "Não foi possível salvar a nota.", "Could not save the note.", "No se pudo guardar la nota."),
+                    android.widget.Toast.LENGTH_SHORT).show()
+                noteEditorOpen = false
+            }
+        }
+    }
     Scaffold(
         topBar = {
             AppTopBar(
@@ -1020,6 +1045,21 @@ internal fun HelpMenuScreen(
                         FeatureIntroductionPreferences.setAutoShowEnabled(context, enabled)
                     }
                 )
+            }
+            if (notesEnabled) item {
+                AppSectionCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(lt(language, "Notas de desenvolvimento", "Development notes", "Notas de desarrollo"),
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(lt(language,
+                            "Registre um erro ou uma melhoria. Na sobreposição, o atalho Registrar nota da bolha pode anexar a última leitura. Notas aguardando: $pendingNotes.",
+                            "Record a bug or an improvement. In the overlay, the bubble's Record note shortcut can attach the last read. Pending notes: $pendingNotes.",
+                            "Registra un error o una mejora. En la superposición, el acceso Registrar nota de la burbuja puede adjuntar la última lectura. Notas pendientes: $pendingNotes."))
+                        AppActionButton(onClick = { noteEditorOpen = true }) {
+                            Text(lt(language, "Registrar nota", "Record note", "Registrar nota"))
+                        }
+                    }
+                }
             }
             item {
                 AppSectionCard(modifier = Modifier.fillMaxWidth()) {

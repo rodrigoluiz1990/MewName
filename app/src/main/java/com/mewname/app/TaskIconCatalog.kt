@@ -160,9 +160,17 @@ internal fun FilterTagIcon(path: String, modifier: Modifier = Modifier, descript
         return
     }
     val monochrome = taskIconIsMonochrome(path)
+    val fill = tint ?: if (monochrome) appControlInk() else taskIconGameTint(path)
     AsyncImage("file:///android_asset/$path", description, modifier,
-        colorFilter = if (monochrome) androidx.compose.ui.graphics.ColorFilter.tint(tint ?: appControlInk()) else null)
+        colorFilter = fill?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) })
 }
+
+/** White game masks drawn in the color the game uses, e.g. the special background flowers in the Pokémon list. */
+internal fun taskIconGameTint(path: String): androidx.compose.ui.graphics.Color? =
+    if (path == SPECIAL_BACKGROUND_ICON) SPECIAL_BACKGROUND_ICON_COLOR else null
+internal const val SPECIAL_BACKGROUND_ICON = "collection/background.png"
+// Sampled from the flowers beside each Pokémon in the in-game list (Pokémon GO, 14/12/2026).
+internal val SPECIAL_BACKGROUND_ICON_COLOR = androidx.compose.ui.graphics.Color(0xFF98BCE6)
 
 @Composable
 internal fun NoTagIcon(modifier: Modifier = Modifier) {

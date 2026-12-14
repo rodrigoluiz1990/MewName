@@ -21,8 +21,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 internal object BubbleActionSettings {
+    /** Shown only while log options are on; it records notes for the next development session. */
+    const val NOTE = "note"
     val defaults = setOf("capture", "pokemon", "friends", "stop")
-    val keys = defaults.toList() + bubbleAppShortcuts.map { it.key }
+    val keys = defaults.toList() + NOTE + bubbleAppShortcuts.map { it.key }
     fun order(context: Context): List<String> {
         val stored = context.getSharedPreferences("bubble_actions", 0).getString("order", "[]")
         val array = runCatching { JSONArray(stored) }.getOrElse { JSONArray() }
@@ -53,8 +55,10 @@ internal object BubbleActionSettings {
 internal fun BubbleActionPreferences() {
     val context = LocalContext.current
     val language = appLanguage()
+    val showNote = logOptionsEnabled()
     var selected by remember { mutableStateOf(BubbleActionSettings.selected(context)) }
     var order by remember { mutableStateOf(BubbleActionSettings.order(context)) }
+    val visibleOrder = if (showNote) order else order - BubbleActionSettings.NOTE
     val listState = rememberLazyListState()
     var dragged by remember { mutableStateOf<String?>(null) }
     var dragTop by remember { mutableFloatStateOf(0f) }
@@ -113,9 +117,10 @@ internal fun BubbleActionPreferences() {
                 onDragCancel = { dragged = null; order = BubbleActionSettings.order(context) }
             )
         }) {
-        items(order, key = { it }) { key ->
+        items(visibleOrder, key = { it }) { key ->
             val label = when (key) {
                 "capture" -> lt(language, "Ler tela", "Read screen", "Leer pantalla")
+                BubbleActionSettings.NOTE -> lt(language, "Registrar nota", "Record note", "Registrar nota")
                 "pokemon" -> lt(language, "Filtros Pokémon", "Pokémon filters", "Filtros Pokémon")
                 "friends" -> lt(language, "Filtros de amigos", "Friend filters", "Filtros de amigos")
                 "stop" -> lt(language, "Remover sobreposição", "Remove overlay", "Quitar superposición")

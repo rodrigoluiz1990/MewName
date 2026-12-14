@@ -208,6 +208,7 @@ class NameGenerator {
 
     fun specialBackgroundSymbol(data: PokemonScreenData, config: NamingConfig): String? {
         if (!data.hasSpecialBackground) return null
+        data.specialBackgroundAcronym?.takeIf { it.isNotBlank() }?.let { return it }
         val type = data.specialBackgroundType ?: SpecialBackgroundType.SPECIAL
         return config.symbols[type.symbolKey]
             ?.takeIf { it.isNotBlank() }

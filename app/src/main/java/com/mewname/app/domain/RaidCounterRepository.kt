@@ -165,9 +165,15 @@ internal class RaidCounterRepository(private val context: Context) {
         choices
     }
 
+    /** Simulator entries before the schedule filter; only an on-screen boss name may select from them. */
+    private fun unscheduledCatalog(): List<RaidChoice> = runCatching {
+        raidCatalogChoices(requireNotNull(storedCatalog()), saved = false)
+    }.getOrDefault(emptyList())
+
     fun resolveBoss(name: String, screenText: String, detectedLevel: Int?): RaidBossResolver.Result =
         RaidBossResolver.resolve(name, screenText, metadata(), runCatching { catalog() }.getOrDefault(emptyList()),
-            detectedLevel, if (detectedLevel == null) (savedCatalog() + cachedChoices()).distinct() else emptyList())
+            detectedLevel, if (detectedLevel == null) (savedCatalog() + cachedChoices()).distinct()
+            else (unscheduledCatalog() + savedCatalog() + cachedChoices()).distinct())
 
     fun preferredLevel(): Int = context.getSharedPreferences("raid_counter_preferences", Context.MODE_PRIVATE)
         .getInt("level", 40).takeIf { it == 40 || it == 50 } ?: 40

@@ -224,6 +224,12 @@ fun ReviewEditorCard(
     var showAdventureHelp by remember { mutableStateOf(false) }
     var showLegacyHelp by remember { mutableStateOf(false) }
     var showBackgroundHelp by remember { mutableStateOf(false) }
+    var showBackgroundPicker by remember { mutableStateOf(false) }
+    val backgroundChoices = rememberBackgroundChoices()
+    // Only a reference this read actually matched as special can be taught which card it is.
+    val backgroundLinkReference = remember(initialData) {
+        initialData.backgroundDebugInfo?.specialReferenceName?.takeIf { initialData.hasSpecialBackground }
+    }
     var showSizeHelp by remember { mutableStateOf(false) }
     var showPvpHelp by remember { mutableStateOf(false) }
     var showVivillonHelp by remember { mutableStateOf(false) }
@@ -1033,7 +1039,9 @@ GlassSection {
                     }
                     }
                         }
-                        "background" -> {
+                        "background" -> if (reviewLayout.backgroundPicker) {
+                            SpecialBackgroundIconField(draft, backgroundChoices, { showBackgroundPicker = true })
+                        } else {
 GlassSection {
                         FieldHeaderRow(
                             label = NamingField.SPECIAL_BACKGROUND.localizedLabel(language),
@@ -1051,16 +1059,13 @@ GlassSection {
                                     WeightedToggleItem(
                                         label = type.localizedLabel(language),
                                         selected = selected,
-                                        onClick = {
-                                            draft = if (selected) {
-                                                draft.copy(hasSpecialBackground = false, specialBackgroundType = null)
-                                            } else {
-                                                draft.copy(hasSpecialBackground = true, specialBackgroundType = type)
-                                            }
-                                        }
+                                        onClick = { draft = draft.withBackgroundCategory(if (selected) null else type) }
                                     )
                                 }
                             )
+                            SpecialBackgroundCustomRow(draft, backgroundChoices,
+                                onSelect = { draft = draft.withBackground(context, it, backgroundLinkReference) },
+                                onOpenPicker = { showBackgroundPicker = true })
                         if (logsEnabled && showBackgroundHelp) {
                             BackgroundHelpPanel(info = draft.backgroundDebugInfo)
                         }
@@ -1790,7 +1795,9 @@ if (activeReviewTab == ReviewTab.BASIC) {
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    GlassSection {
+                    if (reviewLayout.backgroundPicker) {
+                        SpecialBackgroundIconField(draft, backgroundChoices, { showBackgroundPicker = true })
+                    } else GlassSection {
                         FieldHeaderRow(
                             label = NamingField.SPECIAL_BACKGROUND.localizedLabel(language),
                             selected = NamingField.SPECIAL_BACKGROUND in selectedDebugFields,
@@ -1800,25 +1807,25 @@ if (activeReviewTab == ReviewTab.BASIC) {
                             }
                         )
                         val backgroundOptions = SpecialBackgroundType.entries
-                        backgroundOptions.chunked(3).forEachIndexed { rowIndex, row ->
-                            if (rowIndex > 0) Spacer(Modifier.height(2.dp))
-                            WeightedToggleRow(
-                                items = row.map { type ->
-                                    val selected = draft.hasSpecialBackground &&
-                                        (draft.specialBackgroundType ?: SpecialBackgroundType.SPECIAL) == type
-                                    WeightedToggleItem(
-                                        label = type.localizedLabel(language),
-                                        selected = selected,
-                                        onClick = {
-                                            draft = if (selected) {
-                                                draft.copy(hasSpecialBackground = false, specialBackgroundType = null)
-                                            } else {
-                                                draft.copy(hasSpecialBackground = true, specialBackgroundType = type)
-                                            }
-                                        }
-                                    )
-                                }
-                            )
+                        run {
+                            backgroundOptions.chunked(3).forEachIndexed { rowIndex, row ->
+                                if (rowIndex > 0) Spacer(Modifier.height(2.dp))
+                                WeightedToggleRow(
+                                    items = row.map { type ->
+                                        val selected = draft.hasSpecialBackground &&
+                                            (draft.specialBackgroundType ?: SpecialBackgroundType.SPECIAL) == type
+                                        WeightedToggleItem(
+                                            label = type.localizedLabel(language),
+                                            selected = selected,
+                                            onClick = { draft = draft.withBackgroundCategory(if (selected) null else type) }
+                                        )
+                                    }
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            SpecialBackgroundCustomRow(draft, backgroundChoices,
+                                onSelect = { draft = draft.withBackground(context, it, backgroundLinkReference) },
+                                onOpenPicker = { showBackgroundPicker = true })
                         }
                         if (logsEnabled && showBackgroundHelp) {
                             BackgroundHelpPanel(info = draft.backgroundDebugInfo)
@@ -2245,6 +2252,20 @@ if (activeReviewTab == ReviewTab.BASIC) {
                         }
                     }
                 )
+            }
+        }
+        if (showBackgroundPicker) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight().clickable { showBackgroundPicker = false }.padding(12.dp),
+                contentAlignment = Alignment.Center) {
+                SpecialBackgroundPickerModal(draft, backgroundChoices,
+                    onDismiss = { showBackgroundPicker = false },
+                    onSelectCategory = { type -> draft = draft.withBackgroundCategory(type); showBackgroundPicker = false },
+                    onSelect = { choice ->
+                        draft = draft.withBackground(context, choice, backgroundLinkReference)
+                        showBackgroundPicker = false
+                    },
+                    categories = reviewLayout.ordered(SpecialBackgroundType.entries.map { ReviewSelector.valueOf("BG_${it.name}") })
+                        .map { SpecialBackgroundType.valueOf(it.name.removePrefix("BG_")) })
             }
         }
         activeOptionPicker?.current()?.let { picker ->

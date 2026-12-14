@@ -679,7 +679,7 @@ internal fun PokemonScreenData.normalizeReviewData(): PokemonScreenData {
     return if (normalized.hasSpecialBackground) {
         normalized.copy(specialBackgroundType = normalized.specialBackgroundType ?: SpecialBackgroundType.SPECIAL)
     } else {
-        normalized.copy(specialBackgroundType = null)
+        normalized.copy(specialBackgroundType = null, specialBackgroundFile = null, specialBackgroundAcronym = null)
     }
 }
 

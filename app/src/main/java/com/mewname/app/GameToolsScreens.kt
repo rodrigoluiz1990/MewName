@@ -3532,7 +3532,7 @@ private fun costumeCollectionDisplayName(value: String): String {
             }
         }
 }
-private fun backgroundCollectionDisplayName(fileName: String): String {
+internal fun backgroundCollectionDisplayName(fileName: String): String {
     when (fileName) {
         "sb_10thAnniversary_Mewtwo.png" -> return "10º aniversário · Mewtwo"
         "sb_Community_2026.png" -> return "Dia da Comunidade 2026"
@@ -3594,7 +3594,7 @@ private fun appendLineSeparatedValue(current: String, value: String): String {
     return items.joinToString("\n")
 }
 
-private fun normalizeSearch(text: String): String {
+internal fun normalizeSearch(text: String): String {
     return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
         .replace(COMBINING_DIACRITICS, "")
         .lowercase(Locale.US)
@@ -3672,6 +3672,7 @@ internal fun CollectionBackgroundsContent(inlinePreview: Boolean = false, showFi
                         BackgroundArtwork(assetPath = entry.assetPath, contentDescription = entry.displayName,
                             modifier = Modifier.fillMaxWidth().height(280.dp),
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                        Box(Modifier.padding(12.dp)) { BackgroundAcronymEditor(entry.assetPath) }
                     }
                 }
             }
@@ -3681,8 +3682,9 @@ internal fun CollectionBackgroundsContent(inlinePreview: Boolean = false, showFi
         Dialog(onDismissRequest = { preview = null }) {
             AppModalPanel(title = entry.displayName, onClose = { preview = null }, content = {
                 BackgroundArtwork(assetPath = entry.assetPath, contentDescription = entry.displayName,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 520.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 420.dp),
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                BackgroundAcronymEditor(entry.assetPath)
             })
         }
     }

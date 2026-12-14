@@ -8,6 +8,7 @@ object AssetPaths {
     const val PVP_CHARGED_MOVES = "catalogs/pvp_charged_moves.json"
     const val POKEMON_TYPES_CATALOG = "catalogs/pokemon_types.json"
     const val RAID_HISTORY = "catalogs/raid_history.json"
+    const val BACKGROUND_RELEASE_DATES = "catalogs/background_release_dates.json"
     const val TYPE_EFFECTIVENESS = "catalogs/type_effectiveness.json"
     const val TEXT_EN = "catalogs/text_en.txt"
     const val TEXT_PT_BR = "catalogs/text_ptbr.txt"

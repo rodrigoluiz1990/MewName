@@ -1,5 +1,27 @@
 # Histórico de alterações
 
+## 1.0.37 - 2026-12-14
+
+Alterações acumuladas desde a release 1.0.36.
+
+### Fundos especiais
+
+- 107 fundos novos na coleção e no reconhecimento, incluindo Duolingo, Champions 2026, GO Fest 2026, GO Wild Area 2026, Dia de Muertos, National Trust, Pokémon Centers, City Safari 2026 e times de beisebol do Japão.
+- Sigla própria por fundo: edite no modal de cada fundo em Coleções; sem sigla própria, o nome usa a sigla da categoria.
+- Seletor de fundos no nome sugerido, com busca, categorias e fundos ordenados do lançamento mais recente para o mais antigo.
+- Bloco Fundo especial em modo Lista (categorias e fundos com sigla própria) ou Ícone, com ícone configurável; a ordem das categorias definida no Layout vale também para o seletor.
+- Fundos aprendidos passam a ser ligados ao fundo escolhido na revisão, e as leituras seguintes já trazem a sigla própria.
+- Ícone de fundo especial no azul usado pelo jogo na lista de Pokémon.
+
+### Raids
+
+- Chefe com nome legível na tela e estrelas compatíveis é identificado mesmo fora do calendário de raids; um nome legível não é mais trocado pelo único chefe agendado.
+
+### Layout e diagnóstico
+
+- Arraste na prévia do Layout corrigido: o toque longo dos botões impedia reordenar as opções.
+- Registrar nota: com as opções de log ativas, registre erros e melhorias pela bolha ou em Ajuda, com print e leitura anexados, para análise no desenvolvimento.
+
 ## 1.0.36 - 2026-11-22
 
 Alterações acumuladas desde a release 1.0.35.

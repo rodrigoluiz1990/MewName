@@ -216,4 +216,31 @@ class RaidBossResolverTest {
         )
         assertEquals(RaidChoice("SKELEDIRGE", "RAID_LEVEL_3"), result.selected)
     }
+
+    // 14/12/2026: the calendar had no five-star week, the simulator still listed Heatran.
+    private val heatran = RaidChoice("HEATRAN", "RAID_LEVEL_5")
+    private val shadowDialga = RaidChoice("DIALGA_SHADOW_FORM", "RAID_LEVEL_5_SHADOW")
+
+    @Test fun readableNameMissingFromScheduleNeverSelectsAnotherBoss() {
+        val result = RaidBossResolver.resolve("Heatran", "PC 41953 Heatran BATALHA", meta,
+            listOf(shadowDialga), 5)
+        assertNull(result.selected)
+        assertEquals(listOf(shadowDialga), result.alternatives)
+    }
+
+    @Test fun readableNameUsesUnscheduledBossAtTheCountedLevel() {
+        val result = RaidBossResolver.resolve("Heatran", "PC 41953 Heatran BATALHA", meta,
+            listOf(shadowDialga), 5, listOf(heatran, RaidChoice("HEATRAN_SHADOW_FORM", "RAID_LEVEL_5_SHADOW")))
+        assertEquals(heatran, result.selected)
+        assertEquals(listOf(heatran, shadowDialga), result.alternatives)
+        assertFalse(result.fromCatalog)
+        assertNull(RaidBossResolver.resolve("Heatran", "PC 41953 Heatran BATALHA", meta,
+            listOf(shadowDialga), 3, listOf(heatran)).selected)
+    }
+
+    @Test fun fuzzyNameWithoutScreenTextKeepsTheOnlyScheduledBoss() {
+        val result = RaidBossResolver.resolve("Heatran", "PC 41953 BATALHA", meta,
+            listOf(shadowDialga), 5, listOf(heatran))
+        assertEquals(shadowDialga, result.selected)
+    }
 }

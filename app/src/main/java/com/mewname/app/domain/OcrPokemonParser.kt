@@ -588,6 +588,8 @@ class OcrPokemonParser {
             detectedTypes, shadowEvidence = purifyAction || shadowByCost,
             luckyExcluded = purifyAction || shadowByCost || costExcludesLucky)
         val hasSpecialBackground = backgroundDetection.first
+        val specialBackground = if (!hasSpecialBackground) null else BackgroundAcronymStore.identify(context,
+            backgroundDetection.second.specialReferenceName, backgroundDetection.second.detectedSpecialType)
         mark("fundo especial")
         val adventureDetection = detectAdventureEffect(context, name, moves, normUpper, orderedLines, referenceBounds)
         val hasAdventureEffect = adventureDetection.first
@@ -748,6 +750,8 @@ class OcrPokemonParser {
             isPurified = purifiedMatch,
             hasSpecialBackground = hasSpecialBackground,
             specialBackgroundType = backgroundDetection.second.detectedSpecialType,
+            specialBackgroundFile = specialBackground?.first,
+            specialBackgroundAcronym = specialBackground?.second,
             hasAdventureEffect = hasAdventureEffect,
             size = size,
             sizeDebugInfo = sizeDetection.second

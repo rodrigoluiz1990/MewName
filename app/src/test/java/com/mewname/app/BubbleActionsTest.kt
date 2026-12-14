@@ -25,6 +25,7 @@ class BubbleActionsTest {
             service.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
         val prefs = service.getSharedPreferences("bubble_actions", 0)
         prefs.edit().clear().commit()
+        LogOptionsSettings.setEnabled(service, true)
         try {
             val order = listOf("app_collections") + BubbleActionSettings.keys.reversed().filter { it != "app_collections" }
             BubbleActionSettings.saveOrder(service, order)
@@ -47,6 +48,43 @@ class BubbleActionsTest {
         } finally {
             ReflectionHelpers.callInstanceMethod<Unit>(service, "shutdownOverlays")
             prefs.edit().clear().commit()
+            LogOptionsSettings.setEnabled(service, false)
+            ShadowSettings.setCanDrawOverlays(false)
+        }
+    }
+    @Test fun noteShortcutNeedsLogOptionsAndOpensAKeyboardWindow() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val service = Robolectric.buildService(OverlayService::class.java).get()
+        ReflectionHelpers.setField(service, "windowManager",
+            service.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+        val prefs = service.getSharedPreferences("bubble_actions", 0)
+        prefs.edit().clear().commit()
+        fun openMenu(): FrameLayout {
+            val bubble = ReflectionHelpers.getField<View>(service, "floatingButton")
+            bubble.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 20f, 20f, 0))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(450))
+            return ReflectionHelpers.getField(service, "bubbleMenuView")
+        }
+        try {
+            BubbleActionSettings.save(service, setOf("capture", BubbleActionSettings.NOTE))
+            ReflectionHelpers.callInstanceMethod<Unit>(service, "showFloatingButton")
+            var menu = openMenu()
+            assertEquals(listOf("capture"), (0 until menu.childCount - 1).map { menu.getChildAt(it).tag })
+            menu.performClick()
+            ReflectionHelpers.getField<View>(service, "floatingButton")
+                .dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, 20f, 20f, 0))
+            LogOptionsSettings.setEnabled(service, true)
+            menu = openMenu()
+            val note = (0 until menu.childCount).map { menu.getChildAt(it) }.single { it.tag == BubbleActionSettings.NOTE }
+            note.performClick()
+            val window = ReflectionHelpers.getField<View>(service, "resultsView")
+            assertNotNull(window)
+            val flags = (window.layoutParams as WindowManager.LayoutParams).flags
+            assertEquals(0, flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        } finally {
+            ReflectionHelpers.callInstanceMethod<Unit>(service, "shutdownOverlays")
+            prefs.edit().clear().commit()
+            LogOptionsSettings.setEnabled(service, false)
             ShadowSettings.setCanDrawOverlays(false)
         }
     }

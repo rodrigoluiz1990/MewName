@@ -173,4 +173,11 @@ class ReviewLayoutPreferencesTest {
         assertFalse(ReviewLayout.read(prefs).segmentedGender)
     }
 
+    @Test fun backgroundIconModeHasItsOwnValidatedIcon() {
+        assertEquals("collection/background.png", ReviewLayout(backgroundPicker = true).backgroundPickerIconPath())
+        assertEquals("menu/glass/raid.png", ReviewLayout(backgroundPickerIcon = "menu/glass/raid.png").backgroundPickerIconPath())
+        assertEquals("collection/background.png", ReviewLayout(backgroundPickerIcon = "../secret.png").backgroundPickerIconPath())
+        // The category options keep their own icon.
+        assertEquals("collection/background.png", ReviewLayout(backgroundPickerIcon = "menu/glass/raid.png").icon(ReviewSelector.BG_SPECIAL))
+    }
 }

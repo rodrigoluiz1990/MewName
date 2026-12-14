@@ -170,7 +170,12 @@ internal data class ReviewLayout(val compact: Boolean = false,
     val spans: Map<String, Int> = emptyMap(),
     val iconSizes: Map<ReviewSelector, Int> = emptyMap(),
     val heights: Map<String, Int> = emptyMap(),
-    val segmentedForm: Boolean = false) {
+    val segmentedForm: Boolean = false,
+    /** Special background as a single icon that opens the picker, instead of the category list. */
+    val backgroundPicker: Boolean = false,
+    val backgroundPickerIcon: String? = null) {
+    /** The icon-only background button has its own icon; the category options keep theirs. */
+    fun backgroundPickerIconPath(): String = backgroundPickerIcon?.let(::validReviewIcon) ?: ReviewSelector.BG_SPECIAL.defaultIcon
     fun segmented(key: String) = (key == "gender" && segmentedGender) || (key == "form" && segmentedForm)
     private fun visibleFieldIcons(key: String): List<ReviewSelector> = reviewScreenGroup(key)?.selectors.orEmpty()
         .filter { optionVisible(it) && icon(it) != null && (style(it) != ReviewSelectorStyle.TEXT || key == "gender") }
@@ -229,9 +234,11 @@ internal data class ReviewLayout(val compact: Boolean = false,
     fun icon(selector: ReviewSelector): String? {
         val path = icons[selector] ?: selector.defaultIcon
         if (path.isEmpty()) return null
+        return validReviewIcon(path) ?: selector.defaultIcon
+    }
+    private fun validReviewIcon(path: String): String? {
         if (taskIconSymbol(path) != null) return path
         return path.takeIf { ".." !in it && it.matches(Regex("(?:mission_icons|collection|filter_icons|menu/glass|types|adventure_effects)/[^/\\\\]+\\.png")) }
-            ?: selector.defaultIcon
     }
     fun style(selector: ReviewSelector) = styles[reviewGroupOwner.getValue(selector)] ?: ReviewSelectorStyle.TEXT
     companion object {
@@ -257,7 +264,8 @@ internal data class ReviewLayout(val compact: Boolean = false,
             prefs.getStringSet("review_hidden_options", emptySet()).orEmpty().mapNotNull { value ->
                 ReviewSelector.entries.firstOrNull { it.name == value }
             }.toSet(), readReviewSpans(prefs),
-            ReviewSelector.entries.filter { prefs.contains("review_icon_size_${it.name}") }.associateWith { prefs.getInt("review_icon_size_${it.name}", 18) }, readReviewHeights(prefs), prefs.getBoolean("review_form_segmented", false))
+            ReviewSelector.entries.filter { prefs.contains("review_icon_size_${it.name}") }.associateWith { prefs.getInt("review_icon_size_${it.name}", 18) }, readReviewHeights(prefs), prefs.getBoolean("review_form_segmented", false),
+            prefs.getBoolean("review_background_picker", false), prefs.getString("review_background_picker_icon", null))
     }
 }
 internal val LocalReviewLayout = staticCompositionLocalOf { ReviewLayout() }
@@ -289,15 +297,19 @@ internal val LocalReviewLayout = staticCompositionLocalOf { ReviewLayout() }
         Box(modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape)
             .background(androidx.compose.ui.graphics.Color(layout.color(selector).argb)), contentAlignment = Alignment.Center) {
             FilterTagIcon(path, Modifier.size(size * .75f), tint =
-                if (taskIconIsMonochrome(path)) androidx.compose.ui.graphics.Color.White else null,
+                if (taskIconIsMonochrome(path) || taskIconGameTint(path) != null) androidx.compose.ui.graphics.Color.White else null,
                 symbolSize = (size.value * .75f * .75f).sp)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * [labelOnLongPress] shows the label as a toast; a reorderable grid turns it off, since the button would
+ * consume the long press that starts the drag (children see pointer events before their parent).
+ */
 @Composable internal fun ReviewSelectorButton(selector: ReviewSelector, label: String, selected: Boolean,
-    onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, labelOnLongPress: Boolean = true) {
     val layout = LocalReviewLayout.current
     if (!layout.optionVisible(selector)) return
     val style = layout.style(selector)
@@ -307,7 +319,8 @@ internal val LocalReviewLayout = staticCompositionLocalOf { ReviewLayout() }
     val context = LocalContext.current
     Row(modifier.then(if (toggle) Modifier.fillMaxWidth() else Modifier).height(GlassFieldHeight).clip(RoundedCornerShape(GlassFieldCorner)).background(appControlFill(selected))
         .combinedClickable(role = if (toggle) Role.Switch else Role.Checkbox, onClick = { onChange(!selected) },
-            onLongClickLabel = label, onLongClick = { Toast.makeText(context, label, Toast.LENGTH_SHORT).show() })
+            onLongClickLabel = label.takeIf { labelOnLongPress },
+            onLongClick = if (labelOnLongPress) ({ Toast.makeText(context, label, Toast.LENGTH_SHORT).show() }) else null)
         .semantics { contentDescription = label; toggleableState = if (selected)
             androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off }
         .padding(horizontal = if (!textOnly && style == ReviewSelectorStyle.ICON && !toggle) 4.dp else 6.dp, vertical = 2.dp),
@@ -419,7 +432,7 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
                                 if (dragged == selector) { translationX = offset.x; translationY = offset.y; alpha = .85f }
                             }) {
                             ReviewSelectorButton(selector, item.label, item.selected || (dragged != null && target == selector),
-                                { item.onClick() }, Modifier.fillMaxWidth())
+                                { item.onClick() }, Modifier.fillMaxWidth(), labelOnLongPress = onReorder == null)
                         }
                     }
                 }
@@ -436,6 +449,7 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
     fun tr(pt: String, en: String, es: String) = lt(language, pt, en, es)
     var editingField by remember { mutableStateOf<String?>(null) }
     var editingIcon by remember { mutableStateOf<ReviewSelector?>(null) }
+    var editingPickerIcon by remember { mutableStateOf(false) }
     var iconSearch by remember { mutableStateOf("") }
     var showOrganization by remember { mutableStateOf(false) }
     val modalHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .65f).dp
@@ -443,7 +457,7 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
     ReviewScreenPreview(layout, prefs, onConfigure = { editingField = it })
     ProfileMenuRow(tr("Organização", "Arrangement", "Organización"), onClick = { showOrganization = true })
     AppActionButton(onClick = {
-        prefs.edit().remove("review_compact").remove("review_gender_segmented").remove("review_form_segmented").remove("review_tag_order").remove("review_screen_tabs").remove("review_hidden_fields").remove("review_hidden_options").remove("review_field_spans").remove("review_field_width_percent").remove("review_field_heights").apply {
+        prefs.edit().remove("review_compact").remove("review_gender_segmented").remove("review_form_segmented").remove("review_background_picker").remove("review_background_picker_icon").remove("review_tag_order").remove("review_screen_tabs").remove("review_hidden_fields").remove("review_hidden_options").remove("review_field_spans").remove("review_field_width_percent").remove("review_field_heights").apply {
             ReviewSelector.entries.forEach {
                 remove("review_selector_${it.name}"); remove("review_icon_${it.name}")
                 remove("review_icon_size_${it.name}"); remove("review_toggle_${it.name}"); remove("review_circle_${it.name}"); remove("review_color_${it.name}")
@@ -467,7 +481,25 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
             }
         }
     }
-    editingField?.takeIf { editingIcon == null }?.let { field ->
+    if (editingPickerIcon) androidx.compose.ui.window.Dialog(onDismissRequest = { editingPickerIcon = false }) {
+        AppModalPanel(title = tr("Ícone do fundo especial", "Special background icon", "Icono del fondo especial"),
+            onClose = { editingPickerIcon = false }, actions = {
+                AppActionButton(onClick = {
+                    prefs.edit().remove("review_background_picker_icon").apply()
+                    editingPickerIcon = false
+                }) { Text(tr("Usar padrão", "Use default", "Usar predeterminado")) }
+            }) {
+            AppGlassTextField(iconSearch, { iconSearch = it }, singleLine = true,
+                label = { Text(tr("Buscar ícone", "Search icons", "Buscar icono")) }, modifier = Modifier.fillMaxWidth())
+            SharedTaskIconPicker(layout.backgroundPickerIconPath(), iconSearch, { path ->
+                prefs.edit().apply {
+                    if (path.isNullOrEmpty()) remove("review_background_picker_icon") else putString("review_background_picker_icon", path)
+                }.apply()
+                editingPickerIcon = false
+            }, Modifier.fillMaxWidth().heightIn(max = modalHeight).height(300.dp))
+        }
+    }
+    editingField?.takeIf { editingIcon == null && !editingPickerIcon }?.let { field ->
         val group = reviewScreenGroup(field) ?: return@let
         val selector = group.selectors.first()
         fun saveGroup(change: SharedPreferences.Editor.(ReviewSelector) -> Unit) {
@@ -492,7 +524,24 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
             }
         }
         ReviewBlockPicker(field, layout, prefs)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // The icon-only background button has one icon of its own; text, toggle and per-category options do not apply.
+        val pickerMode = group.key == "background" && layout.backgroundPicker
+        if (group.key == "background") Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(false, true).forEach { picker ->
+                AppChoiceChip(layout.backgroundPicker == picker, { prefs.edit().putBoolean("review_background_picker", picker).apply() },
+                    modifier = Modifier.weight(1f), label = { Text(if (picker) tr("Ícone", "Icon", "Icono")
+                        else tr("Lista", "List", "Lista"), style = MaterialTheme.typography.labelSmall) })
+            }
+        }
+        if (pickerMode) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Ícone do botão", "Button icon", "Icono del botón"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            AppActionButton(onClick = { iconSearch = ""; editingPickerIcon = true }) {
+                FilterTagIcon(layout.backgroundPickerIconPath(), Modifier.size(layout.iconSize(selector).dp))
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Ícone", "Icon", "Icono"))
+            }
+        }
+        if (!pickerMode) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ReviewSelectorStyle.entries.forEach { style ->
                 AppChoiceChip(layout.style(selector) == style,
                     { saveGroup { putString("review_selector_${it.name}", style.name) } },
@@ -503,7 +552,7 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
                     }, style = MaterialTheme.typography.labelSmall) })
             }
         }
-        if (selector.group != 6) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (selector.group != 6 && !pickerMode) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (group.key == "gender" || group.key == "form") {
                 AppChoiceChip(layout.segmented(group.key), { prefs.edit().putBoolean("review_${group.key}_segmented", true).apply() },
                     modifier = Modifier.weight(1f), label = { Text(tr("Segmentado", "Segmented", "Segmentado"), style = MaterialTheme.typography.labelSmall) })
@@ -518,7 +567,7 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
                         else tr("Toque no botão", "Tap button", "Tocar botón"), style = MaterialTheme.typography.labelSmall) })
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!pickerMode) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(false, true).forEach { circle ->
                 AppChoiceChip((layout.hasCircle(selector)) == circle,
                     { saveGroup { putBoolean("review_circle_${it.name}", circle) } },
@@ -526,7 +575,7 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
                         else tr("Ícone original", "Original icon", "Icono original"), style = MaterialTheme.typography.labelSmall) })
             }
         }
-        if (layout.hasCircle(selector)) {
+        if (layout.hasCircle(selector) && !pickerMode) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 ReviewIconColor.entries.forEach { color ->
                     val colorLabel = when (color) {
@@ -545,7 +594,7 @@ internal fun reviewSelectorRows(widths: List<Float>, available: Float, gap: Floa
             }
         }
                     HorizontalDivider()
-                    group.selectors.forEach { option ->
+                    if (!pickerMode) group.selectors.forEach { option ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(option.label(language), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             AppActionButton(onClick = { iconSearch = ""; editingIcon = option }) {

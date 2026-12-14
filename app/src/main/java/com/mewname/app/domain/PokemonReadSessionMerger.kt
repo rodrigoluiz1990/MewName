@@ -60,6 +60,8 @@ class PokemonReadSessionMerger {
             isPurified = current.isPurified || previous.isPurified,
             hasSpecialBackground = current.hasSpecialBackground || carryBackground,
             specialBackgroundType = if (carryBackground) previous.specialBackgroundType else current.specialBackgroundType,
+            specialBackgroundFile = if (carryBackground) previous.specialBackgroundFile else current.specialBackgroundFile,
+            specialBackgroundAcronym = if (carryBackground) previous.specialBackgroundAcronym else current.specialBackgroundAcronym,
             hasAdventureEffect = if (current.adventureEffectDebugInfo != null) current.hasAdventureEffect else current.hasAdventureEffect || previous.hasAdventureEffect,
             size = if (current.sizeDebugInfo != null || current.size != PokemonSize.NORMAL) current.size else previous.size,
             sizeDebugInfo = current.sizeDebugInfo ?: previous.sizeDebugInfo,

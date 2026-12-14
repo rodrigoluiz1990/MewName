@@ -127,6 +127,9 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewM
         val advice: BattleAdvice
     )
 
+    // Kept only while log options are on, for "Registrar nota"; the bitmap is the full captured screen.
+    private class NoteCapture(val capturedAtMillis: Long, val bitmap: Bitmap, val rawText: String, val ocrLineLogs: List<String>)
+
     private lateinit var windowManager: WindowManager
     private val overlaySizePrefs by lazy { getSharedPreferences("home_layout", Context.MODE_PRIVATE) }
     private val overlaySizeListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -209,6 +212,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewM
     private var lastCapturedData: PokemonScreenData? = null
     private var lastBubbleLogSnapshot: BubbleLogSnapshot? = null
     private var lastBattleLogSnapshot: BattleLogSnapshot? = null
+    private var lastNoteCapture: NoteCapture? = null
     private val bubbleLongPressTimeoutMillis = 450L
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -507,6 +511,11 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewM
             showSavedFiltersOverlay(com.mewname.app.domain.FilterScreen.FRIENDS)
         }
         action("stop", lt(language, "Remover sobreposição", "Remove overlay", "Quitar superposición"), "stop") { stopOverlayService() }
+        if (LogOptionsSettings.enabled(this)) {
+            action(BubbleActionSettings.NOTE, lt(language, "Registrar nota", "Record note", "Registrar nota"), "test") {
+                showFeedbackNoteOverlay()
+            }
+        }
         bubbleAppShortcuts.forEach { shortcut ->
             action(shortcut.key, lt(language, shortcut.pt, shortcut.en, shortcut.es), shortcut.icon) {
                 try {
@@ -866,6 +875,8 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewM
                 request.ensureCurrent()
                 Log.d(TAG, "OCR text: ${android.os.SystemClock.elapsedRealtime() - started}ms; lines=${ocrResult.blocks.sumOf { it.lines.size }}")
                 checkpoint("OCR principal")
+                lastNoteCapture = if (LogOptionsSettings.enabled(this@OverlayService)) NoteCapture(
+                    System.currentTimeMillis(), bitmap, ocrResult.fullText, buildOcrLineLogs(ocrResult)) else null
                 updateLoadingStatus(request, detail = "Identificando tela e batalha")
                 var readTarget = kotlinx.coroutines.withContext(Dispatchers.IO) {
                     com.mewname.app.domain.BubbleScreenRouter.route(this@OverlayService, ocrResult) { stage, millis ->
@@ -1328,6 +1339,73 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewM
             }
         }
         closeOnBack(view, params).let { root -> if (addOverlayView(root, params)) resultsView = root }
+    }
+
+    private fun showFeedbackNoteOverlay() {
+        if (closingForPermissionLoss) return
+        removeResultsOverlay()
+        val capture = lastNoteCapture
+        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_DIM_BEHIND, PixelFormat.TRANSLUCENT)
+            .apply {
+                gravity = Gravity.CENTER; dimAmount = 0.5f
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            }
+        val view = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@OverlayService)
+            setViewTreeViewModelStoreOwner(this@OverlayService)
+            setViewTreeSavedStateRegistryOwner(this@OverlayService)
+            setContent {
+                val language = rememberSavedAppLanguage(this@OverlayService)
+                androidx.compose.runtime.CompositionLocalProvider(LocalAppLanguage provides language) {
+                    AppAppearanceTheme {
+                        Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 28.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            FeedbackNotePanel(attachmentAvailable = capture != null, onClose = { removeResultsOverlay() }) { kind, text, attach ->
+                                removeResultsOverlay()
+                                saveFeedbackNote(kind, text, capture?.takeIf { attach })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        closeOnBack(view, params).let { root -> if (addOverlayView(root, params)) resultsView = root }
+    }
+
+    private fun saveFeedbackNote(kind: FeedbackNoteKind, text: String, capture: NoteCapture?) {
+        val language = savedAppLanguage(this)
+        val attachment = capture?.let { FeedbackNoteAttachment(noteReadLog(it), it.bitmap) }
+        serviceScope.launch {
+            val saved = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching { FeedbackNoteStore.save(this@OverlayService, kind, text, "sobreposicao", attachment) }
+            }
+            saved.exceptionOrNull()?.let { Log.e(TAG, "Falha ao salvar nota", it) }
+            Toast.makeText(this@OverlayService,
+                if (saved.isSuccess) lt(language, "Nota salva.", "Note saved.", "Nota guardada.")
+                else lt(language, "Não foi possível salvar a nota.", "Could not save the note.", "No se pudo guardar la nota."),
+                Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // The detailed export of the same read when one exists; otherwise the OCR lines of an unsupported screen.
+    private fun noteReadLog(capture: NoteCapture): String {
+        val bubble = lastBubbleLogSnapshot?.takeIf { it.capturedAtMillis >= capture.capturedAtMillis }
+        val battle = lastBattleLogSnapshot?.takeIf { it.capturedAtMillis >= capture.capturedAtMillis }
+        return when {
+            battle != null && (bubble == null || battle.capturedAtMillis >= bubble.capturedAtMillis) -> buildBattleLogExport(battle)
+            bubble != null -> buildBubbleLogExport(bubble)
+            else -> buildString {
+                appendLine("MewName - Leitura sem tela reconhecida")
+                appendLine("Bitmap: ${capture.bitmap.width}x${capture.bitmap.height}")
+                appendLine()
+                appendLine("Linhas OCR")
+                capture.ocrLineLogs.forEach(::appendLine)
+                appendLine()
+                appendLine("Texto OCR")
+                append(capture.rawText)
+            }
+        }
     }
 
     /**
@@ -2190,6 +2268,7 @@ class OverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewM
         mainHandler.removeCallbacksAndMessages(null)
         captureProcessingTask.cancel()
         serviceJob.cancel()
+        lastNoteCapture = null
         isCaptureInProgress = false
         // Dispose Compose first so its popup windows are dismissed with their owner.
         (attachedOverlays.toList() + listOfNotNull(resultsView, loadingView, dismissTargetView, floatingButton))

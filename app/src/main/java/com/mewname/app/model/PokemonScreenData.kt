@@ -34,6 +34,9 @@ data class PokemonScreenData(
     val isPurified: Boolean = false,
     val hasSpecialBackground: Boolean = false,
     val specialBackgroundType: SpecialBackgroundType? = null,
+    /** Collection file of the identified background, when known; its own acronym replaces the category symbol. */
+    val specialBackgroundFile: String? = null,
+    val specialBackgroundAcronym: String? = null,
     val hasAdventureEffect: Boolean = false,
     val shouldEvolve: Boolean = false,
     val shouldPurify: Boolean = false,
